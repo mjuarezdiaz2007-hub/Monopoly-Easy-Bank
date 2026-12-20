@@ -269,15 +269,18 @@ $('joinForm').addEventListener('submit',async e=>{
   const c=$('jCode').value.trim().toUpperCase(),name=$('jName').value.trim();
   if(!okCode(c))return $('jErr').textContent='Codes are 4 to 8 letters or numbers.';
   if(!name)return $('jErr').textContent='Enter your name.';
-  const id='p'+rid();let why='';
+  let id='p'+rid(),why='';
   busy=true;$('jErr').textContent='Joining…';
   try{
+    const cur=(await fdb.ref('rooms/'+c+'/game').get()).val();
+    const back=cur&&Object.values(cur.players||{}).find(p=>p&&String(p.name).trim().toLowerCase()===name.toLowerCase());
+    if(back){setMe(c,back.id);$('jErr').textContent='';toast('Welcome back, '+back.name);busy=false;if(code===c)watch(c);else go(c);return}
     const r=await fdb.ref('rooms/'+c+'/game').transaction(g=>{
       why='';if(!g)return g;
       const ps=Object.values(g.players||{});
       if(g.status==='playing'){why='That game has already started.';return}
       if(ps.length>=(g.cap||8)){why='That game is full.';return}
-      if(ps.some(p=>String(p.name).toLowerCase()===name.toLowerCase())){why='Someone in that game already has that name.';return}
+      if(ps.some(p=>String(p.name).trim().toLowerCase()===name.toLowerCase())){why='Someone just joined with that name. Tap Join again to rejoin as them.';return}
       const used=ps.map(p=>p.color);
       g.players=g.players||{};g.players[id]={id,name,color:COLORS.find(x=>!used.includes(x))||COLORS[ps.length%8],o:Math.max(-1,...ps.map(p=>p.o||0))+1};
       return g;
