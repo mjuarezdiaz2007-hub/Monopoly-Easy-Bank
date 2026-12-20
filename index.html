@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board game bank</title>
+<meta name="description" content="A free phone banker for property-trading board games. Share a game code and every player sees balances update live.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ee,#170a10);--ink:light-dark(#22141a,#f6ece4);--top:#5a1a2b;--topink:#fbf6ee;--card:light-dark(#fff,#251219);--line:light-dark(#e8dccf,#3d2029);--mute:light-dark(#6e5a62,#bba7ae);--gold:#f2b84b;--bad:#d33a2c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--top);color:var(--topink);padding:18px max(16px,env(safe-area-inset-left)) 22px}
+header .row{display:flex;align-items:center;gap:12px;max-width:760px;margin:auto}
+h1{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;flex:1;font-weight:800}
+h2{font-size:20px;margin:0 0 10px}
+main{max-width:760px;margin:auto;padding:16px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--top);color:var(--topink);border-color:var(--top)}
+button.gold{background:var(--gold);color:#2a1a06;border-color:var(--gold)}
+header button{background:transparent;color:var(--topink);border-color:#ffffff55}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;width:100%}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+.muted{color:var(--mute);font-size:14px}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.p{position:relative;border-radius:16px;padding:14px 14px 12px;color:#fff;background:var(--c);box-shadow:0 2px 0 #0002,4px 6px 0 -2px color-mix(in srgb,var(--c) 55%,#000);overflow:hidden;text-align:left;border:0;min-height:120px;display:flex;flex-direction:column;justify-content:space-between}
+.p::after{content:"";position:absolute;right:-28px;top:-28px;width:90px;height:90px;border-radius:50%;border:10px solid #ffffff26}
+.p .n{font-weight:700;font-size:17px}
+.p .b{font-weight:800;font-size:clamp(28px,7vw,34px);line-height:1}
+.p.neg .b{color:#ffe0dc;text-decoration:underline wavy #fff8}
+.p .acts{display:flex;gap:6px;margin-top:10px}
+.p .acts span{flex:1;background:#ffffff2a;border-radius:8px;text-align:center;font-size:13px;padding:6px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.bar button{flex:1 1 140px}
+.log{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.log .amt{font-weight:800;text-align:right}
+.log .meta{grid-column:1/-1;color:var(--mute);font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:1px}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.sheet form,.sheet .box{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));max-height:92%;overflow:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{flex:1 0 auto;min-width:56px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.prow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:8px}
+.sw{width:44px;height:44px;border-radius:10px;border:0;background:var(--c)}
+.err{color:var(--bad);font-weight:700;font-size:14px;min-height:20px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.empty{text-align:center;padding:24px;color:var(--mute)}
+#emptyG{color:var(--ink);padding:40px 16px}
+.pill{font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;background:#ffffff22;white-space:nowrap}
+.pill.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7ee29a;margin-right:6px}
+.note{background:light-dark(#fff3d6,#3a2a10);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+button:disabled{opacity:.5}
+[hidden]{display:none!important}
+.code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.code span{flex:1 1 140px}.code b{font-size:22px;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<header><div class="row"><h1>Board game bank</h1><span class="pill" id="sync">Connecting…</span><button id="newBtn" type="button">New game</button></div></header>
+<main>
+  <p class="note" id="note" hidden></p>
+  <div class="empty" id="emptyG" hidden><h2>No game yet</h2><p>Set up the players and starting money. You'll get a game code to share. Everyone who opens it sees the same game live.</p><button class="pri" id="firstBtn" type="button">Start a new game</button>
+    <form id="joinForm" autocomplete="off" style="max-width:320px;margin:24px auto 0;text-align:left"><label for="joinCode">Or join a game with its code</label><div style="display:flex;gap:8px"><input id="joinCode" maxlength="8" placeholder="e.g. KX7P2" style="text-transform:uppercase"><button class="pri" type="submit">Join</button></div></form></div>
+  <section id="game">
+    <div class="code" id="codeBar"><span>Game code <b id="codeTxt"></b></span><button type="button" id="copyBtn">Copy link</button><button type="button" id="leaveBtn">Leave</button></div>
+    <div class="players" id="players"></div>
+    <div class="bar">
+      <button class="pri" id="payBtn" type="button">Send money</button>
+      <button class="gold" id="goBtn" type="button">Passed start</button>
+      <button id="undoBtn" type="button">Undo last</button>
+    </div>
+    <h2>History</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+</main>
+
+<div class="sheet" id="txSheet"><form id="txForm" autocomplete="off">
+  <h2 id="txTitle">Send money</h2>
+  <div class="two">
+    <div><label for="txFrom">From</label><select id="txFrom"></select></div>
+    <div><label for="txTo">To</label><select id="txTo"></select></div>
+  </div>
+  <label for="txAmt">Amount</label>
+  <input id="txAmt" type="number" inputmode="numeric" min="1" step="1" placeholder="0">
+  <div class="chips" id="amtChips"></div>
+  <label for="txNote">What for (optional)</label>
+  <input id="txNote" type="text" maxlength="40" placeholder="Rent, tax, property…">
+  <div class="chips" id="noteChips"></div>
+  <div class="err" id="txErr"></div>
+  <div class="two" style="margin-top:8px"><button type="button" id="txCancel">Cancel</button><button class="pri" type="submit">Send</button></div>
+</form></div>
+
+<div class="sheet" id="goSheet"><div class="box">
+  <h2>Who passed start?</h2>
+  <p class="muted" id="goInfo"></p>
+  <div class="players" id="goList"></div>
+  <button type="button" id="goCancel" style="width:100%;margin-top:14px">Cancel</button>
+</div></div>
+
+<div class="sheet" id="setupSheet"><form id="setupForm" autocomplete="off">
+  <h2>New game</h2>
+  <div class="two">
+    <div><label for="sStart">Starting money</label><input id="sStart" type="number" inputmode="numeric" min="0" step="1" value="1500"></div>
+    <div><label for="sGo">Passing start pays</label><input id="sGo" type="number" inputmode="numeric" min="0" step="1" value="200"></div>
+  </div>
+  <label>Players</label>
+  <div id="sPlayers"></div>
+  <button type="button" id="sAdd" style="width:100%">Add player</button>
+  <div class="err" id="sErr"></div>
+  <div class="two"><button type="button" id="sCancel">Cancel</button><button class="pri" type="submit">Start game</button></div>
+  <p class="muted">Starting a new game clears the current one.</p>
+</form></div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+{
+const COLORS=['#d33a2c','#1f6fd1','#e08a00','#2f8f4e','#8a3fc4','#0e8c8c','#c2367a','#4b5563'];
+const KEY='bgbank.local';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{v=Math.round(+v);return Number.isFinite(v)?v:0};
+const money=n=>(n<0?'−$':'$')+Math.abs(n).toLocaleString();
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
+const okCode=c=>/^[A-Z0-9]{4,8}$/.test(c);
+
+let game=null,tx=[],code='',busy=false,loaded=false;
+let fdb=null,roomRef=null;
+
+function clean(d){
+  if(!d||typeof d!=='object'||!d.players)return null;
+  const ps=Object.values(d.players).filter(p=>p&&p.id).map(p=>({id:String(p.id),name:String(p.name||'Player').slice(0,16),color:COLORS.includes(p.color)?p.color:'#4b5563',o:num(p.o)})).sort((a,b)=>a.o-b.o);
+  return {start:num(d.start),go:num(d.go),players:ps};
+}
+const cleanTx=(id,d)=>({id,from:String(d.from),to:String(d.to),amt:num(d.amt),note:String(d.note||'').slice(0,40),t:num(d.t)});
+function setSync(m){const s=$('sync');s.className='pill'+(m==='live'?' live':'');s.textContent={live:'Live',local:'This phone only',connecting:'Connecting…',off:'Offline'}[m]}
+function note(m){$('note').hidden=!m;$('note').textContent=m||''}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ---------- sync ---------- */
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({game,tx}))}catch(e){}}
+function startLocal(){
+  try{const d=JSON.parse(localStorage.getItem(KEY))||{};game=d.game?clean(d.game):null;tx=Array.isArray(d.tx)?d.tx.map(t=>cleanTx(t.id,t)):[]}catch(e){}
+  loaded=true;setSync('local');render();
+}
+function join(c){
+  if(roomRef)roomRef.off();
+  code=c;game=null;tx=[];loaded=false;render();
+  if(!c){loaded=true;render();return}
+  roomRef=fdb.ref('rooms/'+c);
+  const t=setTimeout(()=>note('Can’t reach the game yet. Check your connection.'),10000);
+  roomRef.on('value',s=>{
+    clearTimeout(t);note('');
+    const d=s.val();
+    if(!d||!d.game){if(code===c&&!busy){toast('No game found with code '+c);location.hash=''}return}
+    game=clean(d.game);
+    tx=Object.entries(d.tx||{}).map(([k,v])=>cleanTx(k,v)).sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));
+    loaded=true;render();
+  },e=>{clearTimeout(t);note('Couldn’t open this game. The database may be closed to visitors.')});
+}
+const store={
+  async newGame(g,startTx){
+    if(!fdb){game=g;tx=startTx;saveLocal();render();return true}
+    const c=code||newCode();
+    const players={};g.players.forEach((p,i)=>players[p.id]={...p,o:i});
+    const txs={};startTx.forEach(({id,...b})=>txs[id]=b);
+    try{await fdb.ref('rooms/'+c).set({game:{start:g.start,go:g.go,players,created:Date.now()},tx:txs})}catch(e){toast('Could not save. Check your connection.');return false}
+    if(c!==code)location.hash=c;
+    return true;
+  },
+  async add(t){
+    if(!fdb){tx.push(t);saveLocal();render();return true}
+    const {id,...b}=t;
+    try{await fdb.ref('rooms/'+code+'/tx/'+id).set(b);return true}catch(e){toast('Could not save. Check your connection.');return false}
+  },
+  async remove(t){
+    if(!fdb){tx=tx.filter(x=>x.id!==t.id);saveLocal();render();return true}
+    try{await fdb.ref('rooms/'+code+'/tx/'+t.id).remove();return true}catch(e){toast('Could not undo. Check your connection.');return false}
+  }
+};
+
+/* ---------- view ---------- */
+const nameOf=id=>id==='bank'?'Bank':((game&&game.players.find(p=>p.id===id))||{name:'?'}).name;
+const colorOf=id=>id==='bank'?'#9a8a6a':((game&&game.players.find(p=>p.id===id))||{color:'#888'}).color;
+function bal(id){let b=0;for(const t of tx){if(t.to===id)b+=t.amt;if(t.from===id)b-=t.amt}return b}
+function render(){
+  const has=!!(game&&game.players.length);
+  $('game').hidden=!has;$('emptyG').hidden=has||!loaded;
+  $('joinForm').hidden=!fdb;$('codeBar').hidden=!fdb;$('codeTxt').textContent=code;
+  $('newBtn').hidden=!has;
+  if(!has)return;
+  $('players').innerHTML=game.players.map(p=>{const b=bal(p.id);return `<button type="button" class="p${b<0?' neg':''}" style="--c:${p.color}" data-p="${esc(p.id)}" aria-label="${esc(p.name)}, ${money(b)}"><span class="n">${esc(p.name)}</span><span class="b">${money(b)}</span><span class="acts"><span>Pay</span><span>Get</span></span></button>`}).join('');
+  const L=tx.slice().reverse();
+  $('log').innerHTML=L.length?L.map(t=>`<li><span><span class="dot" style="--c:${colorOf(t.from)}"></span>${esc(nameOf(t.from))} → <span class="dot" style="--c:${colorOf(t.to)}"></span>${esc(nameOf(t.to))}</span><span class="amt">${money(t.amt)}</span><span class="meta">${esc(t.note||'Transfer')} · ${new Date(t.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span></li>`).join(''):'<li class="empty">No transactions yet</li>';
+  $('undoBtn').disabled=!tx.length;
+}
+function open(id){$(id).classList.add('on')}
+function close(id){$(id).classList.remove('on')}
+const add=(from,to,amt,n)=>store.add({id:rid(),from,to,amt,note:n,t:Date.now()});
+
+/* send money */
+const opts=()=>[...game.players.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`),'<option value="bank">Bank</option>'].join('');
+function openTx(from,to){
+  $('txFrom').innerHTML=opts();$('txTo').innerHTML=opts();
+  $('txFrom').value=from||game.players[0].id;$('txTo').value=to||'bank';
+  if($('txTo').value===$('txFrom').value)$('txTo').value='bank';
+  $('txAmt').value='';$('txNote').value='';$('txErr').textContent='';
+  open('txSheet');setTimeout(()=>$('txAmt').focus(),50);
+}
+$('amtChips').innerHTML=[1,5,10,20,50,100,500].map(v=>`<button type="button" data-a="${v}">+${v}</button>`).join('')+'<button type="button" data-a="0">Clear</button>';
+$('noteChips').innerHTML=['Rent','Property','Tax','Building','Card','Trade'].map(v=>`<button type="button" data-n="${v}">${v}</button>`).join('');
+$('amtChips').addEventListener('click',e=>{const a=e.target.dataset.a;if(a==null)return;$('txAmt').value=a==='0'?'':(+$('txAmt').value||0)+ +a});
+$('noteChips').addEventListener('click',e=>{const n=e.target.dataset.n;if(n)$('txNote').value=n});
+$('txForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const f=$('txFrom').value,t=$('txTo').value,a=num($('txAmt').value);
+  if(f===t)return $('txErr').textContent='Pick two different accounts.';
+  if(!(a>0))return $('txErr').textContent='Enter an amount above 0.';
+  const left=f==='bank'?0:bal(f)-a;
+  busy=true;close('txSheet');const ok=await add(f,t,a,$('txNote').value.trim());busy=false;
+  if(ok)toast(`${nameOf(f)} paid ${nameOf(t)} ${money(a)}`+(f!=='bank'&&left<0?`. ${nameOf(f)} is now below zero`:''));
+});
+$('txCancel').addEventListener('click',()=>close('txSheet'));
+$('payBtn').addEventListener('click',()=>openTx());
+$('players').addEventListener('click',e=>{const c=e.target.closest('[data-p]');if(!c)return;e.target.textContent==='Get'?openTx('bank',c.dataset.p):openTx(c.dataset.p,'bank')});
+
+/* pass start */
+$('goBtn').addEventListener('click',()=>{
+  $('goInfo').textContent=`The bank pays ${money(game.go)}.`;
+  $('goList').innerHTML=game.players.map(p=>`<button type="button" class="p" style="--c:${p.color};min-height:64px" data-g="${esc(p.id)}"><span class="n">${esc(p.name)}</span></button>`).join('');
+  open('goSheet');
+});
+$('goList').addEventListener('click',async e=>{const c=e.target.closest('[data-g]');if(!c)return;close('goSheet');if(await add('bank',c.dataset.g,game.go,'Passed start'))toast(`${nameOf(c.dataset.g)} collected ${money(game.go)}`)});
+$('goCancel').addEventListener('click',()=>close('goSheet'));
+$('undoBtn').addEventListener('click',async()=>{const t=tx[tx.length-1];if(!t||busy)return;busy=true;const ok=await store.remove(t);busy=false;if(ok)toast(`Undid ${nameOf(t.from)} → ${nameOf(t.to)} ${money(t.amt)}`)});
+
+/* game code */
+$('joinForm').addEventListener('submit',e=>{e.preventDefault();const c=$('joinCode').value.trim().toUpperCase();if(!okCode(c))return toast('Codes are 4 to 8 letters or numbers');location.hash=c});
+$('leaveBtn').addEventListener('click',()=>{location.hash=''});
+$('copyBtn').addEventListener('click',async()=>{const u=location.href.split('#')[0]+'#'+code;try{await navigator.clipboard.writeText(u);toast('Link copied')}catch(e){toast(u)}});
+addEventListener('hashchange',()=>{if(!fdb)return;const c=location.hash.slice(1).toUpperCase();if(c!==code)join(okCode(c)?c:'')});
+
+/* setup */
+let draft=[];
+function drawSetup(){
+  $('sPlayers').innerHTML=draft.map((p,i)=>`<div class="prow"><button type="button" class="sw" style="--c:${p.color}" data-c="${i}" aria-label="Change colour"></button><input id="sp${i}" value="${esc(p.name)}" placeholder="Player ${i+1}" maxlength="16" aria-label="Player ${i+1} name"><button type="button" data-x="${i}" aria-label="Remove player">✕</button></div>`).join('');
+  $('sAdd').disabled=draft.length>=8;
+}
+const readDraft=()=>draft.forEach((p,i)=>{const el=$('sp'+i);if(el)p.name=el.value});
+function openSetup(){
+  draft=game?game.players.map(p=>({name:p.name,color:p.color})):[{name:'',color:COLORS[0]},{name:'',color:COLORS[1]}];
+  $('sStart').value=game?game.start:1500;$('sGo').value=game?game.go:200;$('sErr').textContent='';drawSetup();open('setupSheet');
+}
+$('newBtn').addEventListener('click',openSetup);
+$('firstBtn').addEventListener('click',()=>{if(fdb&&code&&!game)location.hash='';openSetup()});
+$('sAdd').addEventListener('click',()=>{readDraft();const used=draft.map(p=>p.color);draft.push({name:'',color:COLORS.find(c=>!used.includes(c))||COLORS[0]});drawSetup();$('sp'+(draft.length-1)).focus()});
+$('sPlayers').addEventListener('click',e=>{readDraft();const x=e.target.dataset.x,c=e.target.dataset.c;if(x!=null){draft.splice(+x,1);drawSetup()}if(c!=null){const p=draft[+c];p.color=COLORS[(COLORS.indexOf(p.color)+1)%COLORS.length];drawSetup()}});
+$('sCancel').addEventListener('click',()=>close('setupSheet'));
+$('setupForm').addEventListener('submit',async e=>{
+  e.preventDefault();readDraft();if(busy)return;
+  if(draft.length<2)return $('sErr').textContent='Add at least two players.';
+  const gid=rid(),now=Date.now();
+  const players=draft.map((p,i)=>({id:'p'+i+'-'+gid,name:p.name.trim()||`Player ${i+1}`,color:p.color}));
+  const start=Math.max(0,num($('sStart').value)),go=Math.max(0,num($('sGo').value));
+  const startTx=start?players.map((p,i)=>({id:'s'+i+'-'+gid,from:'bank',to:p.id,amt:start,note:'Starting money',t:now+i})):[];
+  busy=true;$('sErr').textContent='Saving…';
+  const ok=await store.newGame({start,go,players},startTx);busy=false;$('sErr').textContent='';
+  if(ok){close('setupSheet');toast(fdb?'Game started. Share the code with everyone.':'New game started')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')['txSheet','goSheet','setupSheet'].forEach(close)});
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)close(s.id)}));
+$('newBtn').textContent='Restart';
+
+/* boot */
+try{
+  if(window.FIREBASE_CONFIG&&window.firebase){
+    firebase.initializeApp(window.FIREBASE_CONFIG);fdb=firebase.database();
+    setSync('connecting');
+    fdb.ref('.info/connected').on('value',s=>setSync(s.val()?'live':'off'));
+    const c=location.hash.slice(1).toUpperCase();join(okCode(c)?c:'');
+  }else startLocal();
+}catch(e){fdb=null;startLocal()}
+}
+</script>
+</body>
+</html>

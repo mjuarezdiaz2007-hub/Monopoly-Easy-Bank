@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": "$code.matches(/^[A-Z0-9]{4,8}$/)",
+        "game": { ".validate": "newData.hasChildren(['start','go','players'])" },
+        "tx": { "$id": { ".validate": "newData.hasChildren(['from','to','amt','t']) && newData.child('amt').isNumber() && newData.child('amt').val() > 0 && newData.child('amt').val() < 10000000" } }
+      }
+    }
+  }
+}
